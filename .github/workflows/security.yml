@@ -59,7 +59,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: pip install checkov==3.4.15
@@ -77,20 +77,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Generate CycloneDX SBOM
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: .
           format: cyclonedx-json
           output-file: sbom.cyclonedx.json
           upload-artifact: false
       - name: Generate SPDX SBOM
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: .
           format: spdx-json
           output-file: sbom.spdx.json
           upload-artifact: false
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
           path: sbom.*.json
@@ -117,16 +117,40 @@ jobs:
   dast-zap:
     name: DAST (OWASP ZAP baseline)
     # Scans the live site; runs only on schedule or manual trigger, not on every push/PR.
+    # Cloudflare answers GitHub runners with a 403 challenge page, so ZAP sends a secret
+    # header (ZAP_SCAN_TOKEN) that a Cloudflare WAF "Skip" rule lets through.
+    # One-time setup:
+    #   1. Make a long random token (openssl rand -hex 32) and save it as the repo secret ZAP_SCAN_TOKEN.
+    #   2. Cloudflare > cybergistplanet.com > Security > WAF > Custom rules > Create rule:
+    #        expression: (http.host eq "radio.cybergistplanet.com" and any(http.request.headers["x-zap-scan"][*] eq "<token>"))
+    #        action: Skip > all remaining custom rules, rate limiting, managed rules, Super Bot Fight Mode
+    #      Put it first in the list. Anyone without the token is still challenged.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     continue-on-error: true
     permissions:
       contents: read
+    env:
+      TARGET: https://radio.cybergistplanet.com/
+      ZAP_AUTH_HEADER: X-Zap-Scan
+      ZAP_AUTH_HEADER_VALUE: ${{ secrets.ZAP_SCAN_TOKEN }}
+      ZAP_AUTH_HEADER_SITE: radio.cybergistplanet.com
     steps:
+      - name: Check that Cloudflare lets the scanner through
+        run: |
+          if [ -z "$ZAP_AUTH_HEADER_VALUE" ]; then
+            echo "::warning::ZAP_SCAN_TOKEN secret is not set; Cloudflare will likely block the scan (403)."
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "$ZAP_AUTH_HEADER: $ZAP_AUTH_HEADER_VALUE" "$TARGET")
+          echo "Site answered HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Cloudflare answered $code, so ZAP would only scan the block page. Check the WAF Skip rule and the ZAP_SCAN_TOKEN secret."
+            exit 1
+          fi
       - name: ZAP baseline scan of radio.cybergistplanet.com
-        uses: zaproxy/action-baseline@7c4deb10e6261301961c86d65d54a516394f9aed # v0.14.0
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
         with:
-          target: https://radio.cybergistplanet.com/
+          target: ${{ env.TARGET }}
           fail_action: false
           allow_issue_writing: false
           cmd_options: '-a'
