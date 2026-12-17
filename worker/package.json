@@ -6,10 +6,10 @@
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
-    "wrangler": "^4.40.0"
+    "wrangler": "^4.171.1"
   },
   "allowScripts": {
-    "workerd@1.20261023.1": true,
+    "workerd@1.20261203.1": true,
     "esbuild@0.28.2": true
   }
 }
