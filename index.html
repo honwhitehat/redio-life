@@ -268,10 +268,8 @@ details.more .grid{margin-top:8px}
 :root[data-tv] .tv-only{display:block}
 :root[data-tv] .knob-wrap,:root[data-tv] .tile .star,:root[data-tv] .phone-only{display:none}
 :root[data-tv] .tile .play{padding-right:10px}
-/* Vol − / Vol + also replace the knob on touch screens (phones, tablets); a mouse keeps the knob */
-.vol-key{display:none}
-:root[data-tv] .vol-key{display:block}
-@media (pointer:coarse){ .vol-key{display:block} .knob-wrap{display:none} }
+/* Vol − / Vol + replace the knob everywhere: phones, computers and TVs */
+.knob-wrap{display:none}
 .key .star-ico{color:inherit}
 .tools .key.saved{color:#8F2B22}
 
