@@ -277,13 +277,19 @@ function update() {
   volKnob.setAttribute('aria-valuenow', Math.round(volume * 100));
   player.volume = volume * volume;
   markTiles();
+  markFavKey();
 }
 
 /* ---------- Station grid ---------- */
+// Drawn stars, not ★ ☆ characters: many TV fonts don't have them and show an empty box
+const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z';
+const STAR_ON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${STAR_PATH}"/></svg>`;
+const STAR_OFF = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="${STAR_PATH}"/></svg>`;
 const tiles = new Map();   // station -> [tile elements]
 function tile(s) {
   const t = document.createElement('div'), b = document.createElement('button'), star = document.createElement('button');
   t.className = 'tile'; b.className = 'play'; star.className = 'star';
+  b.dataset.id = star.dataset.id = s.id;
   const top = document.createElement('b'), nm = document.createElement('span'), eq = document.createElement('div');
   top.textContent = s.f ? s.f.toFixed(1) : s.page === 'nigeria' && s.city ? s.city : 'Online';
   if (!s.f) top.className = 'word';
@@ -308,6 +314,7 @@ function group(title, count, list, cls = 'group-title') {
   return sec;
 }
 function render() {
+  const keep = focusedTile();
   tiles.clear();
   const box = $('pageBox'); box.textContent = '';
   const q = $('find').value.trim().toLowerCase();
@@ -347,6 +354,21 @@ function render() {
     if (rest.length) box.appendChild(group('Nationwide & online', `${rest.length} stations`, rest, 'region-title'));
   }
   markTiles();
+  restoreFocus(keep);
+}
+/* Redrawing the grid (a new favourite, streams found, a new page) replaces the tiles. Without this the remote's
+   highlight would vanish and the next arrow press would start again from the top of the page. */
+function focusedTile() {
+  const f = document.activeElement;
+  if (!f || !f.dataset || !f.dataset.id) return null;
+  return { id: f.dataset.id, star: f.classList.contains('star'), fav: !!f.closest('#favGrid') };
+}
+function restoreFocus(k) {
+  if (!k || (document.activeElement && document.activeElement !== document.body)) return;
+  const sel = (where, cls) => document.querySelector(`${where} .${cls}[data-id="${CSS.escape(k.id)}"]`);
+  const cls = k.star ? 'star' : 'play';
+  const t = sel(k.fav ? '#favGrid' : '#pageBox', cls) || sel(k.fav ? '#pageBox' : '#favGrid', cls) || sel('#pageBox', 'play') || sel('#favGrid', 'play');
+  if (t) t.focus({ preventScroll: true }); else if (TV) powerBtn.focus();
 }
 function markTiles() {
   tiles.forEach((els, s) => els.forEach(t => {
@@ -357,7 +379,7 @@ function markTiles() {
     const b = t.querySelector('.play'), star = t.querySelector('.star');
     b.setAttribute('aria-pressed', isCur);
     b.setAttribute('aria-label', playable(s) ? `${s.name}, ${s.f ? fm(s) + ', ' : ''}${place(s)}${isCur ? ', playing. Tap to switch off' : ''}` : `${s.name} ${fm(s)}, no online stream yet. Tap to add its link`);
-    if (star) { star.textContent = isFav(s) ? '★' : '☆'; star.setAttribute('aria-pressed', isFav(s)); star.setAttribute('aria-label', `${isFav(s) ? 'Remove' : 'Add'} ${s.name} ${isFav(s) ? 'from' : 'to'} Favourites`); }
+    if (star) { star.innerHTML = isFav(s) ? STAR_ON : STAR_OFF; star.setAttribute('aria-pressed', isFav(s)); star.setAttribute('aria-label', `${isFav(s) ? 'Remove' : 'Add'} ${s.name} ${isFav(s) ? 'from' : 'to'} Favourites`); }
   }));
 }
 $('find').addEventListener('input', render);
@@ -399,6 +421,55 @@ knobDrag(volKnob, d => { volume = clamp(volume + d / 270, 0, 1); update(); });
 volKnob.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { volume = clamp(volume + .05, 0, 1); update(); saveLive(); e.preventDefault(); }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { volume = clamp(volume - .05, 0, 1); update(); saveLive(); e.preventDefault(); }
+});
+
+/* ---------- TV remote ---------- */
+const TV = 'tv' in document.documentElement.dataset;
+function nudgeVolume(d) {
+  volume = clamp(Math.round((volume + d) * 10) / 10, 0, 1); update(); saveLive();
+  toast(`Volume ${Math.round(volume * 100)}%`);
+}
+$('volDown').addEventListener('click', () => nudgeVolume(-.1));
+$('volUp').addEventListener('click', () => nudgeVolume(.1));
+// Save: adds the station that's playing (or was last played) to Favourites; tiles have no stars on a TV
+const favKey = $('favKey');
+function markFavKey() {
+  const saved = !!sel && isFav(sel);
+  favKey.innerHTML = saved ? `${STAR_ON.replace('<svg', '<svg class="star-ico"')} Saved` : `${STAR_OFF.replace('<svg', '<svg class="star-ico"')} Save`;
+  favKey.setAttribute('aria-pressed', saved);
+  favKey.classList.toggle('saved', saved);
+}
+favKey.addEventListener('click', () => { if (sel) { toggleFav(sel); markFavKey(); } else toast('Play a station first, then Save it'); });
+
+/* Back, from the app's Back button (redio-life-android calls window.redioBack) or a TV browser's Back key.
+   Returns true when the page used it: closes an open box, clears a search, or jumps back to the top.
+   Only when there's nothing left to do does Back leave the app. */
+function goBack() {
+  const open = document.querySelector('dialog[open]');
+  if (open) { open.close(); return true; }
+  const how = document.querySelector('details.howto[open]');
+  if (how) { how.open = false; how.querySelector('summary').focus(); return true; }
+  const find = $('find');
+  if (find.value) { find.value = ''; render(); find.focus(); return true; }
+  const atTop = scrollY < 40 && document.activeElement && $('radio').querySelector('.deck').contains(document.activeElement);
+  if (!atTop) { scrollTo({ top: 0 }); powerBtn.focus({ preventScroll: true }); return true; }
+  return false;
+}
+window.redioBack = goBack;
+// The remote's play/pause, next and previous keys (the app passes these in as redioMedia)
+function media(k) {
+  if (k === 'playpause') { if (on) off(); else play(sel && playable(sel) ? sel : order(page)[0]); }
+  else if (k === 'play') { if (!on) play(sel && playable(sel) ? sel : order(page)[0]); }
+  else if (k === 'pause' || k === 'stop') { if (on) off(); }
+  else if (k === 'next') { stopScan(); step(1); }
+  else if (k === 'previous') { stopScan(); step(-1); }
+}
+window.redioMedia = media;
+const MEDIA_KEYS = { MediaPlayPause: 'playpause', MediaPlay: 'play', MediaPause: 'pause', MediaStop: 'stop', MediaTrackNext: 'next', MediaTrackPrevious: 'previous' };
+document.addEventListener('keydown', e => {
+  if (MEDIA_KEYS[e.key]) { media(MEDIA_KEYS[e.key]); e.preventDefault(); return; }
+  // Back on TV browsers: LG (461) and Samsung (10009); the Android app sends Back through redioBack instead
+  if ((e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 461 || e.keyCode === 10009) && goBack()) e.preventDefault();
 });
 
 const toastEl = $('toast');
@@ -484,6 +555,7 @@ $('sheetForm').addEventListener('submit', e => {
 render();
 update();
 findStreams();
+if (TV) ((sel && document.querySelector(`#pageBox .play[data-id="${CSS.escape(sel.id)}"]`)) || powerBtn).focus();
 /* Full dashboard: opens on top of the radio instead of leaving the page, so the station keeps playing */
 {
   const sheet = $('dashSheet'), frame = $('dashFrame');
