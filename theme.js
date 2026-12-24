@@ -16,3 +16,16 @@ function applyTheme(choice) {
   if (bar) bar.content = getComputedStyle(root).getPropertyValue('--walnut-dark').trim() || '#3B2414';
 }
 try { applyTheme(JSON.parse(localStorage.getItem('redio-theme') || '"classic"')); } catch (e) { applyTheme('classic'); }
+
+/* Televisions: smart TV browsers, Android TV, Fire TV and Chromecast. index.html makes the radio bigger for them.
+   ?tv=1 turns it on (and ?tv=0 off) on any screen, to try it out; the choice is remembered. */
+(function () {
+  let tv = /SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|VIDAA|AFT[A-Z]|CrKey|GoogleTV|Android TV|AndroidTV|Roku|\bTV\b/i.test(navigator.userAgent);
+  try {
+    const q = new URLSearchParams(location.search).get('tv');
+    if (q === '1' || q === '0') localStorage.setItem('redio-tv', q);
+    const saved = localStorage.getItem('redio-tv');
+    if (saved !== null) tv = saved === '1';
+  } catch (e) {}
+  if (tv) document.documentElement.dataset.tv = '';
+})();
