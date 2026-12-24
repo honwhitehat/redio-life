@@ -268,6 +268,10 @@ details.more .grid{margin-top:8px}
 :root[data-tv] .tv-only{display:block}
 :root[data-tv] .knob-wrap,:root[data-tv] .tile .star,:root[data-tv] .phone-only{display:none}
 :root[data-tv] .tile .play{padding-right:10px}
+/* Vol − / Vol + also replace the knob on touch screens (phones, tablets); a mouse keeps the knob */
+.vol-key{display:none}
+:root[data-tv] .vol-key{display:block}
+@media (pointer:coarse){ .vol-key{display:block} .knob-wrap{display:none} }
 .key .star-ico{color:inherit}
 .tools .key.saved{color:#8F2B22}
 
@@ -303,14 +307,14 @@ details.more .grid{margin-top:8px}
 @media (min-width:1200px){ :root[data-tv] body{zoom:1.25} :root[data-tv] .dash-sheet{zoom:.8} }
 @media (min-width:1700px){ :root[data-tv] body{zoom:1.5} :root[data-tv] .dash-sheet{zoom:.6667} }
 </style>
-<script src="theme.js?v=202612241900"></script>
+<script src="theme.js?v=202612242100"></script>
 </head>
 <body>
 <main class="room">
   <details class="howto">
     <summary>How to use Redio Life</summary>
     <p class="tv-only">Use the arrows on your remote to move and OK to play or stop a station. Save adds the station that's playing to Favourites. Vol − and Vol + set the radio's volume. Back closes a box, then jumps to the top, then leaves.</p>
-    <p class="phone-only">Tap a station to play, tap again to stop. ☆ saves it to Favourites. Lagos Corner has Lagos stations; Across Nigeria has the rest by state. ◀ ▶ skip stations, Scan plays each for 12 seconds, and + Add lets you add a station or stream link.</p>
+    <p class="phone-only">Tap a station to play, tap again to stop. ☆ saves it to Favourites. Lagos Corner has Lagos stations; Across Nigeria has the rest by state. Vol − and Vol + set the volume, ◀ ▶ skip stations, Scan plays each for 12 seconds, and + Add lets you add a station or stream link.</p>
   </details>
   <div class="radio" id="radio" data-on="false">
    <div class="deck">
@@ -335,11 +339,11 @@ details.more .grid{margin-top:8px}
         Volume
       </div>
       <div class="keys">
-        <button class="key tv-only" id="volDown" aria-label="Volume down">Vol −</button>
+        <button class="key vol-key" id="volDown" aria-label="Volume down">Vol −</button>
         <button class="key" id="prev" aria-label="Previous station"><svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><polygon points="15,3 15,17 4,10" fill="currentColor"/></svg></button>
         <button class="key wide" id="scan" aria-pressed="false">Scan</button>
         <button class="key" id="next" aria-label="Next station"><svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><polygon points="5,3 5,17 16,10" fill="currentColor"/></svg></button>
-        <button class="key tv-only" id="volUp" aria-label="Volume up">Vol +</button>
+        <button class="key vol-key" id="volUp" aria-label="Volume up">Vol +</button>
         <button class="key power" id="power" aria-pressed="false">On / off</button>
       </div>
     </div>
@@ -399,7 +403,7 @@ details.more .grid{margin-top:8px}
   </section>
 </main>
 
-<script src="stations.js?v=202612241900"></script>
-<script src="app.js?v=202612241900"></script>
+<script src="stations.js?v=202612242100"></script>
+<script src="app.js?v=202612242100"></script>
 </body>
 </html>
