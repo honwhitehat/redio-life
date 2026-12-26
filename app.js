@@ -149,24 +149,53 @@ let page = store.get('starlite-page', 'lagos') === 'nigeria' ? 'nigeria' : 'lago
 function saveLive() { store.set('starlite-live', { id: sel ? sel.id : null, v: volume }); }
 const playable = s => s.urls.length > 0;
 
-function connect(s) {
+/* A stream that never starts, or stalls and never comes back, fires no error, so a watchdog steps in:
+   after a while without sound it reloads the same link once, then tries the station's next link,
+   and after the last one shows the station as down; tapping the station again tries afresh. */
+const START_WAIT = 20000, STALL_WAIT = 25000;
+let watchdog = 0, retried = false;
+function watch(ms) {
+  clearTimeout(watchdog);
+  watchdog = ms ? setTimeout(() => {
+    watchdog = 0;
+    if (!current || status === 'playing') return;
+    if (!retried) { retried = true; connect(current, true); } else giveUp();
+  }, ms) : 0;
+}
+function giveUp() {   // this link failed: try the next one, or call the station down
+  const s = current; s.ui++; retried = false;
+  if (s.ui < s.urls.length) connect(s);
+  else { watch(0); s.dead = true; status = 'unavailable'; update(); stopCount(); hit('fail', s); }
+}
+function connect(s, again) {
   if (s !== counted) stopCount();
   current = s;
-  if (!s) { player.pause(); player.removeAttribute('src'); player.load(); status = ''; update(); return; }
+  if (!again) retried = false;
+  if (!s) { watch(0); player.pause(); player.removeAttribute('src'); player.load(); status = ''; update(); return; }
   status = 'connecting';
+  watch(START_WAIT);
   player.src = s.urls[s.ui % s.urls.length];
   player.volume = volume * volume;
   player.play().catch(() => {});
   setMediaSession(s);
   update();
 }
-player.addEventListener('playing', () => { if (current) { status = 'playing'; update(); startCount(current); } });
-player.addEventListener('waiting', () => { if (current) { status = 'buffering'; update(); } });
+player.addEventListener('playing', () => {
+  if (!current) return;
+  watch(0); retried = false; current.reportedDown = null;
+  status = 'playing'; update(); startCount(current);
+});
+// waiting: the sound has stopped to wait for data. stalled: data stopped arriving (the sound may go on
+// from what's already loaded; the watchdog then finds it playing and does nothing).
+player.addEventListener('waiting', () => {
+  if (!current || status === 'unavailable') return;
+  if (status === 'playing') { status = 'buffering'; update(); }
+  if (!watchdog) watch(STALL_WAIT);
+});
+player.addEventListener('stalled', () => { if (current && status !== 'unavailable' && !watchdog) watch(STALL_WAIT); });
 player.addEventListener('error', () => {
   if (!current || !player.getAttribute('src')) return;
-  const s = current; s.ui++;
-  if (s.ui < s.urls.length) connect(s);            // try the next link for this station
-  else { s.dead = true; status = 'unavailable'; update(); stopCount(); hit('fail', s); }
+  giveUp();                                         // try the next link for this station
 });
 
 /* ---------- Listener counts for the dashboard (dashboard.html, counted by worker/) ----------
@@ -225,6 +254,25 @@ async function showCounts() {
 }
 showCounts();
 setInterval(showCounts, 120000);
+
+// Stations the counter's 5-minute stream check has found down (worker/: down after 2 failed checks in a row).
+// They're marked "down" and dimmed, but can still be tried: a station is often back before the next check.
+async function loadHealth() {
+  if (!STATS_URL || document.hidden) return;
+  try {
+    const r = await fetch('/api/stats?days=1', { credentials: 'omit' });
+    if (!r.ok) return;
+    const d = await r.json(), down = (d && d.streams && Array.isArray(d.streams.down)) ? d.streams.down : [];
+    const ids = new Map(down.filter(x => x && typeof x.id === 'string').map(x => [x.id, x]));
+    STATIONS.forEach(st => {
+      const x = ids.get(st.id);
+      st.reportedDown = x && !(current === st && status === 'playing') ? { since: +x.since || 0, checked: +x.checked || 0 } : null;
+    });
+    markTiles();
+  } catch (e) {}
+}
+loadHealth();
+setInterval(loadHealth, 600000);
 document.addEventListener('visibilitychange', showCounts);
 
 function play(s) {
@@ -270,7 +318,7 @@ function update() {
   $('nowLine').textContent = !on ? (sel ? `${where} · off` : 'Off')
     : status === 'playing' ? `${where} · live`
     : status === 'buffering' ? `${where} · buffering…`
-    : status === 'unavailable' ? `${where} · stream is down right now`
+    : status === 'unavailable' ? `${where} · down right now · tap it to try again`
     : `${where} · connecting…`;
   eye.style.setProperty('--gap', (status === 'playing' ? 6 : status === 'unavailable' ? 120 : 70) + 'deg');
   volKnob.style.transform = `rotate(${-135 + volume * 270}deg)`;
@@ -297,7 +345,7 @@ function tile(s) {
   b.title = `${s.name} · ${s.f ? fm(s) + ' · ' : ''}${place(s)}`;
   eq.className = 'eq'; eq.innerHTML = '<i></i><i></i><i></i>';
   b.append(top, nm, eq);
-  b.addEventListener('click', () => { stopScan(); if (on && sel === s) off(); else play(s); });
+  b.addEventListener('click', () => { stopScan(); if (on && sel === s && status !== 'unavailable') off(); else play(s); });
   b.addEventListener('contextmenu', e => { e.preventDefault(); if (playable(s)) toggleFav(s); });   // long-press on phones
   star.addEventListener('click', () => toggleFav(s));
   if (playable(s)) t.append(b, star); else { t.classList.add('nostream'); t.append(b); }
@@ -375,10 +423,11 @@ function markTiles() {
     const isCur = sel === s && on;
     t.classList.toggle('current', isCur);
     t.classList.toggle('live', isCur && status === 'playing');
-    t.classList.toggle('down', !!s.dead);
+    t.classList.toggle('down', !!s.dead || (!!s.reportedDown && !(isCur && status === 'playing')));
     const b = t.querySelector('.play'), star = t.querySelector('.star');
     b.setAttribute('aria-pressed', isCur);
-    b.setAttribute('aria-label', playable(s) ? `${s.name}, ${s.f ? fm(s) + ', ' : ''}${place(s)}${isCur ? ', playing. Tap to switch off' : ''}` : `${s.name} ${fm(s)}, no online stream yet. Tap to add its link`);
+    b.title = `${s.name} · ${s.f ? fm(s) + ' · ' : ''}${place(s)}` + (s.reportedDown ? ` · down when last checked${s.reportedDown.checked ? ' at ' + new Date(s.reportedDown.checked * 1000).toLocaleString('en-NG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) : ''}` : '');
+    b.setAttribute('aria-label', playable(s) ? `${s.name}, ${s.f ? fm(s) + ', ' : ''}${place(s)}${s.reportedDown || s.dead ? ', may be down' : ''}${isCur ? ', playing. Tap to switch off' : ''}` : `${s.name} ${fm(s)}, no online stream yet. Tap to add its link`);
     if (star) { star.innerHTML = isFav(s) ? STAR_ON : STAR_OFF; star.setAttribute('aria-pressed', isFav(s)); star.setAttribute('aria-label', `${isFav(s) ? 'Remove' : 'Add'} ${s.name} ${isFav(s) ? 'from' : 'to'} Favourites`); }
   }));
 }

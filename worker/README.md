@@ -66,9 +66,24 @@ Past a limit, extra events are quietly dropped and the radio carries on as norma
   stations are counted under their names.
 - Requests from scripts and bots (curl, Python and similar) and from other websites are ignored.
 - "How people found Redio Life" only accepts real website names.
+- Events must come in the real app's order. Each opening of the app makes a new visit id, which can
+  open only once. A play only counts if that visit opened at least 15 seconds earlier (the app waits for
+  15 seconds of sound), with at most 200 plays per visit. Check-ins and stops only count for a visit
+  that opened. A fake play therefore costs a fake visit and a real wait, and one visit can't be replayed.
 
 Someone with many IP addresses could still add some fake numbers. That takes real effort, and each
-address can only add a little.
+address can only add a little. Treat the dashboard as an estimate: no counter without sign-ins can
+prove that a person listened.
+
+### Extra protection in Cloudflare (optional, no code)
+
+In the Cloudflare dashboard for cybergistplanet.com:
+
+1. **Security > WAF > Rate limiting rules > Create rule.** Match: URI Path equals `/api/hit`.
+   Rate: 30 requests per 1 minute, per IP. Action: Block for 10 minutes. (One listener sends about
+   one request a minute, so this never touches real listeners, even on a shared mobile connection.)
+2. **Security > Bots > Bot Fight Mode: On.** It challenges known bots before they reach the counter.
+   If the radio or the Android app ever stops showing its numbers after turning it on, turn it off again.
 
 The radio reads its two numbers from `/api/public`, which anyone can see and which is cached for
 30 seconds. It's refreshed every 2 minutes while the radio is on screen.

@@ -9,7 +9,12 @@
    Against fake numbers: only stations in stations.js are counted, under their own names; each
    connection (by the same daily hash of its IP address) gets a limited number of events a minute,
    live listeners and new visitors a day, set well above what a busy shared mobile connection needs.
-   Anything past a limit is quietly ignored, so the radio itself never notices. */
+   Anything past a limit is quietly ignored, so the radio itself never notices.
+   Events must also come in the order the real app sends them: a visit id (made fresh each time the app
+   opens) can only open once, a play only counts if that visit opened at least 15 seconds earlier (the app
+   waits 15 seconds of sound), and check-ins and stops only count for a visit that opened. So a fake play
+   costs a fake visit and a real wait, and a script can't replay one visit to count again and again.
+   These are still estimates: no counter without sign-ins can prove a person listened. */
 import { DurableObject } from 'cloudflare:workers';
 import { connect } from 'cloudflare:sockets';
 import STATIONS from './stations.json';   // built from ../stations.js by build-stations.mjs
@@ -24,7 +29,10 @@ const LIMIT = {
   live: 25,            // listeners at once
   newVisitors: 300,    // new visitors a day
   perVisitor: 2000,    // events a day from one visitor
+  playsPerVisit: 200,  // plays counted for one opening of the app
 };
+const PLAY_AFTER = 15;   // seconds: the app only reports a play after 15 seconds of sound
+const VISIT_KEEP = 86400;   // seconds a visit id is remembered, to put its later events in order
 const UUID4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CUSTOM = 'custom', UNLISTED = 'unlisted';
 const NAMES = { [CUSTOM]: ['Stations people added', ''], [UNLISTED]: ['Other stations', ''] };
@@ -183,7 +191,8 @@ export class Stats extends DurableObject {
     // Version 2 added the limits. Everything before it was testing before launch, so it starts afresh.
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER);
       DROP TABLE IF EXISTS sessions;
-      CREATE TABLE IF NOT EXISTS streams (id TEXT PRIMARY KEY, checked INTEGER, fails INTEGER, since INTEGER, detail TEXT);`);   // left from when the dashboard needed signing in
+      CREATE TABLE IF NOT EXISTS streams (id TEXT PRIMARY KEY, checked INTEGER, fails INTEGER, since INTEGER, detail TEXT);
+      CREATE TABLE IF NOT EXISTS opened (sid TEXT PRIMARY KEY, at INTEGER);`);   // left from when the dashboard needed signing in
     if ((this.q(`SELECT v FROM meta WHERE k = 'version'`)[0] || { v: 1 }).v < 2) {
       this.sql.exec(`DROP TABLE IF EXISTS live; DROP TABLE IF EXISTS counts; DROP TABLE IF EXISTS visitors; DROP TABLE IF EXISTS stations;
         CREATE TABLE live (sid TEXT PRIMARY KEY, iph TEXT, station TEXT, started INTEGER, seen INTEGER);
@@ -232,11 +241,21 @@ export class Stats extends DurableObject {
     this.sql.exec(`DELETE FROM counts WHERE day < ?`, dayOf(t - KEEP_DAYS * 86400));
     this.sql.exec(`DELETE FROM visitors WHERE day < ?`, dayOf(t - 86400));
     this.sql.exec(`DELETE FROM limits WHERE until < ?`, t);
+    this.sql.exec(`DELETE FROM opened WHERE at < ?`, t - VISIT_KEEP);
   }
 
   async hit(h) {
     const { at: t, sid, iph } = h, day = dayOf(t);
     if (this.bump(`min:${iph}:${Math.floor(t / 60)}`, t + 60) > LIMIT.perMinute) return;
+    // Events in the real app's order (see the top of this file), checked before anything is counted
+    const opened = (this.q(`SELECT at FROM opened WHERE sid = ?`, sid)[0] || {}).at;
+    if (h.t === 'visit') {
+      if (opened) return;   // a visit id opens only once
+      this.sql.exec(`INSERT INTO opened VALUES (?, ?)`, sid, t);
+    } else {
+      if (!opened) return;  // nothing counts for a visit that never opened
+      if (h.t === 'play' && (t - opened < PLAY_AFTER || this.bump(`plays:${sid}`, opened + VISIT_KEEP) > LIMIT.playsPerVisit)) return;
+    }
     this.sql.exec(`INSERT INTO visitors VALUES (?, ?, 1) ON CONFLICT (day, vh) DO UPDATE SET hits = hits + 1`, day, h.vh);
     const [{ hits }] = this.q(`SELECT hits FROM visitors WHERE day = ? AND vh = ?`, day, h.vh);
     if (hits > LIMIT.perVisitor) return;
