@@ -29,6 +29,8 @@ jobs:
           echo radio.cybergistplanet.com > web/CNAME
           # Stamp this release on the script links, so browsers never mix a new page with an old cached script
           sed -i -E "s/\?v=[0-9a-zA-Z]+\"/?v=${GITHUB_SHA::7}\"/g" web/index.html web/dashboard.html
+          # A page for every station (s/<name>/) and the sitemap, made from the copied index.html
+          node src/.github/scripts/station-pages.mjs web
           cd web
           git add -A
           if git diff --cached --quiet; then exit 0; fi

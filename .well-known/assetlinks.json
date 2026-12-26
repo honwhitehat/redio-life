@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.cybergistplanet.rediolife",
+    "sha256_cert_fingerprints": ["C0:F0:CA:3D:4B:32:4A:36:20:21:43:C5:7D:4B:F1:3F:67:90:FD:6A:F6:33:0E:0E:55:17:0B:FA:3D:F6:BE:15"]
+  }
+}]
