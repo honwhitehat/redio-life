@@ -6,6 +6,18 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Redio Life · Nigerian radio</title>
+<meta name="description" content="Listen to Nigerian radio live and free: Lagos FM stations and stations from every state, on your phone, computer or TV. No account, no ads.">
+<link rel="canonical" href="https://radio.cybergistplanet.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Redio Life">
+<meta property="og:title" content="Redio Life · Nigerian radio, live and free">
+<meta property="og:description" content="Lagos FM stations and stations from every state in Nigeria, on your phone, computer or TV. No account, no ads.">
+<meta property="og:url" content="https://radio.cybergistplanet.com/">
+<meta property="og:image" content="https://radio.cybergistplanet.com/share-card.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta property="og:image:alt" content="Redio Life: an old-style radio, with the words Nigerian radio, live and free">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#3B2414">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -119,7 +131,7 @@ body{
   box-shadow:0 0 0 4px var(--brass-dark),inset 0 0 8px #000,0 0 14px rgba(93,240,140,.45);
 }
 .now{flex:1;min-width:0}
-.badge{font-family:Limelight,Georgia,serif;font-size:15px;color:var(--brass-dark);letter-spacing:.02em}
+.badge{margin:0;font-family:Limelight,Georgia,serif;font-size:15px;font-weight:400;line-height:inherit;color:var(--brass-dark);letter-spacing:.02em}
 .now-name{font-size:30px;font-weight:600;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now-line{font-size:17px;line-height:1.2;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Controls */
@@ -174,7 +186,7 @@ body{
 .tile.current .play{background:radial-gradient(ellipse at 50% 65%, var(--lit-1), var(--lit-2) 55%, var(--lit-3));color:var(--ink);box-shadow:inset 0 2px 5px rgba(0,0,0,.25),0 0 0 2px var(--brass-hi)}
 .tile.current .star{color:rgba(44,27,15,.45)}
 .tile.current .star[aria-pressed="true"]{color:#8F2B22}
-.tile.down .play span::after{content:" · down";opacity:.8}
+.tile.down .play b::after{content:" · down";font-size:.6em;font-weight:600;letter-spacing:.04em;opacity:.85}
 .tile.down:not(.current) .play{opacity:.55}
 .tile.nostream .play{opacity:.6;height:56px}
 .tile.nostream .play span::after{content:" · add link"}
@@ -314,7 +326,7 @@ details.more .grid{margin-top:8px}
 @media (min-width:1200px){ :root[data-tv] body{zoom:1.25} :root[data-tv] .dash-sheet{zoom:.8} }
 @media (min-width:1700px){ :root[data-tv] body{zoom:1.5} :root[data-tv] .dash-sheet{zoom:.6667} }
 </style>
-<script src="theme.js?v=202612261200"></script>
+<script src="theme.js?v=202612261600"></script>
 </head>
 <body>
 <main class="room">
@@ -322,7 +334,7 @@ details.more .grid{margin-top:8px}
     <summary>How to use Redio Life</summary>
     <p class="tv-only">Use the arrows on your remote to move and OK to play or stop a station. Save adds the station that's playing to Favourites. Vol − and Vol + set the radio's volume. Back closes a box, then jumps to the top, then leaves.</p>
     <p class="phone-only">Tap a station to play, tap again to stop. ☆ saves it to Favourites. Lagos Corner has Lagos stations; Across Nigeria has the rest by state. Vol − and Vol + set the volume, ◀ ▶ skip stations, Scan plays each for 12 seconds, and + Add lets you add a station or stream link.</p>
-    <p class="howto-foot"><a href="privacy.html">Privacy policy</a>: no accounts, no ads, nothing that identifies you.</p>
+    <p class="howto-foot"><a href="privacy.html">Privacy policy</a>: no accounts, cookies or ads. Redio Life only counts plays and visitors, anonymously, for its listener numbers.</p>
   </details>
   <div class="radio" id="radio" data-on="false">
    <div class="deck">
@@ -330,7 +342,7 @@ details.more .grid{margin-top:8px}
       <div class="face">
         <div class="eye" id="eye" title="Tuning eye: it closes when a station comes in clear"></div>
         <div class="now" aria-live="polite">
-          <div class="badge">Redio Life</div>
+          <h1 class="badge">Redio Life</h1>
           <div class="now-name" id="nowName">Pick a station</div>
           <div class="now-line" id="nowLine">Off</div>
         </div>
@@ -413,7 +425,7 @@ details.more .grid{margin-top:8px}
   </section>
 </main>
 
-<script src="stations.js?v=202612261200"></script>
-<script src="app.js?v=202612261200"></script>
+<script src="stations.js?v=202612261600"></script>
+<script src="app.js?v=202612261600"></script>
 </body>
 </html>
