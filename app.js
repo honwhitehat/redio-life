@@ -325,6 +325,42 @@ if ('mediaSession' in navigator) {
 
 /* ---------- Now-playing panel ---------- */
 const radio = $('radio'), eye = $('eye'), powerBtn = $('power'), scanBtn = $('scan'), volKnob = $('volKnob');
+/* ---------- Now playing ----------
+   The song or show the station is on, from the counter's /api/now (worker/src/now.js), checked every
+   30 seconds while a station plays and the radio is on screen. Not every station sends one. */
+const nowSong = $('nowSong');
+let songTimer = 0, songFor = null, songAsked = false;
+function showSong(t) {
+  nowSong.textContent = t ? `Now: ${t}` : '';
+  nowSong.hidden = !t;
+  nowSong.title = t || '';
+  if (current && 'mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata(t
+      ? { title: t, artist: current.name, album: 'Redio Life' }
+      : { title: current.name, artist: `${current.f ? fm(current) + ' · ' : ''}${place(current)}`, album: 'Redio Life' });
+  }
+}
+async function loadSong() {
+  const s = current;
+  if (!STATS_URL || !s || s.custom || !on || status !== 'playing' || document.hidden) return;
+  try {
+    const r = await fetch('/api/now?id=' + encodeURIComponent(s.id), { credentials: 'omit' });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (current === s && on) showSong(d && typeof d.title === 'string' ? d.title.slice(0, 100) : null);
+  } catch (e) {}
+}
+function watchSong() {   // follows the station that's on; called from update()
+  const s = on && current && !current.custom ? current : null;
+  if (s !== songFor) {
+    songFor = s; songAsked = false; clearInterval(songTimer); songTimer = 0;
+    if (nowSong.textContent) showSong(null);
+    if (s) songTimer = setInterval(loadSong, 30000);
+  }
+  if (s && status === 'playing' && !songAsked) { songAsked = true; loadSong(); }   // first check as soon as it plays
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSong(); });
+
 function update() {
   radio.dataset.on = on;
   powerBtn.setAttribute('aria-pressed', on);
@@ -341,6 +377,7 @@ function update() {
   player.volume = volume * volume;
   markTiles();
   markFavKey();
+  watchSong();
 }
 
 /* ---------- Station grid ---------- */

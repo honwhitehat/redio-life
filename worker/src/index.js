@@ -17,7 +17,8 @@
    These are still estimates: no counter without sign-ins can prove a person listened. */
 import { DurableObject } from 'cloudflare:workers';
 import { connect } from 'cloudflare:sockets';
-import STATIONS from './stations.json';   // built from ../stations.js by build-stations.mjs
+import STATIONS from './stations.json';
+import { rawTitle, cleanByRules, cleanByAI, looksMessy } from './now.js';   // built from ../stations.js by build-stations.mjs
 
 const BEAT = 60;        // the app checks in every 60 seconds while a station plays
 const LIVE = 150;       // seconds without a check-in before a listener stops counting as live
@@ -175,6 +176,23 @@ export default {
     if (url.pathname === '/api/public' && req.method === 'GET') return cached('/api/public', 30, () => stats.publicNums());
 
     // The dashboard, open to everyone. Only the four ranges it offers, so there are just four answers to cache.
+    // What a station is playing now, for the line under its name. Cached 30 seconds per station and shared by
+    // everyone asking, so the station's server and the AI are asked at most twice a minute per station.
+    if (url.pathname === '/api/now' && req.method === 'GET') {
+      const id = url.searchParams.get('id') || '';
+      if (!Object.hasOwn(STATIONS, id) || !STATIONS[id][2].length) return reply({ title: null });
+      return cached(`/api/now?id=${encodeURIComponent(id)}`, 30, async () => {
+        const raw = await rawTitle(STATIONS[id][2]);
+        if (raw === null) return { title: null };
+        const known = await stats.title(raw);
+        if (known !== undefined) return { title: known };
+        const ruled = cleanByRules(raw, STATIONS[id][0]);
+        const title = ruled && looksMessy(ruled) ? await cleanByAI(env, raw, ruled) : ruled;
+        await stats.saveTitle(raw, title, now());
+        return { title };
+      });
+    }
+
     if (url.pathname === '/api/stats' && req.method === 'GET') {
       const days = [1, 7, 30, 90].includes(+url.searchParams.get('days')) ? +url.searchParams.get('days') : 7;
       return cached(`/api/stats?days=${days}`, 20, () => stats.stats(days));
@@ -192,7 +210,8 @@ export class Stats extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER);
       DROP TABLE IF EXISTS sessions;
       CREATE TABLE IF NOT EXISTS streams (id TEXT PRIMARY KEY, checked INTEGER, fails INTEGER, since INTEGER, detail TEXT);
-      CREATE TABLE IF NOT EXISTS opened (sid TEXT PRIMARY KEY, at INTEGER);`);   // left from when the dashboard needed signing in
+      CREATE TABLE IF NOT EXISTS opened (sid TEXT PRIMARY KEY, at INTEGER);
+      CREATE TABLE IF NOT EXISTS titles (raw TEXT PRIMARY KEY, clean TEXT, at INTEGER);`);   // left from when the dashboard needed signing in
     if ((this.q(`SELECT v FROM meta WHERE k = 'version'`)[0] || { v: 1 }).v < 2) {
       this.sql.exec(`DROP TABLE IF EXISTS live; DROP TABLE IF EXISTS counts; DROP TABLE IF EXISTS visitors; DROP TABLE IF EXISTS stations;
         CREATE TABLE live (sid TEXT PRIMARY KEY, iph TEXT, station TEXT, started INTEGER, seen INTEGER);
@@ -242,6 +261,7 @@ export class Stats extends DurableObject {
     this.sql.exec(`DELETE FROM visitors WHERE day < ?`, dayOf(t - 86400));
     this.sql.exec(`DELETE FROM limits WHERE until < ?`, t);
     this.sql.exec(`DELETE FROM opened WHERE at < ?`, t - VISIT_KEEP);
+    this.sql.exec(`DELETE FROM titles WHERE at < ?`, t - 30 * 86400);
   }
 
   async hit(h) {
@@ -321,6 +341,15 @@ export class Stats extends DurableObject {
       down, checked: rows.length, total: withLinks.length, notChecked: Object.keys(STATIONS).length - withLinks.length,
       lastCheck: rows.reduce((m, r) => Math.max(m, r.checked), 0),
     };
+  }
+
+  // Cleaned now-playing titles, remembered for 30 days (undefined: never seen; null: nothing worth showing)
+  async title(raw) {
+    const row = this.q(`SELECT clean FROM titles WHERE raw = ?`, String(raw).slice(0, 300))[0];
+    return row ? row.clean : undefined;
+  }
+  async saveTitle(raw, clean, t) {
+    this.sql.exec(`INSERT OR REPLACE INTO titles VALUES (?, ?, ?)`, String(raw).slice(0, 300), clean, t);
   }
 
   async publicNums() {
