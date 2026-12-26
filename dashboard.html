@@ -77,6 +77,16 @@ td.name{width:45%;overflow-wrap:anywhere} td.name small{display:block;color:var(
 .empty{color:var(--ink-soft);font-style:italic;margin:6px 0}
 .down{color:var(--down);font-weight:600}
 details{margin-top:8px;color:var(--ink-soft)} summary{cursor:pointer}
+/* A card that opens and closes: "Stations not working right now" */
+details.card.fold{margin-top:0;color:inherit}
+.fold > summary{list-style:none}
+.fold > summary::-webkit-details-marker{display:none}
+.fold > summary h2{margin:0}
+.fold[open] > summary h2{margin-bottom:8px}
+.fold > summary h2::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.fold[open] > summary h2::after{transform:rotate(-135deg) translate(-2px,-1px)}
+.fold-count{color:var(--down);letter-spacing:.5px}
+.fold > summary:focus-visible{outline:2px solid var(--bar);outline-offset:4px;border-radius:6px}
 .loading{color:var(--hint);text-align:center;margin:20vh 0 0;font-size:20px}
 footer{color:var(--hint);opacity:.8;font-size:15px;margin-top:16px;text-align:center}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -139,11 +149,11 @@ footer{color:var(--hint);opacity:.8;font-size:15px;margin-top:16px;text-align:ce
         <div class="card"><h2>How long people stay on a station</h2><div id="stay"></div></div>
       </div>
 
-      <div class="card">
-        <h2>Stations not working right now</h2>
+      <details class="card fold" id="downCard">
+        <summary><h2>Stations not working right now <span class="fold-count" id="downCount"></span></h2></summary>
         <div id="down"></div>
         <p class="sub" id="downNote"></p>
-      </div>
+      </details>
     </div>
     <footer><span id="updated"></span> · Refreshes every 20 seconds</footer>
   </div>

@@ -273,6 +273,7 @@ const NIGERIA = [
   {"name":"Radio Omokootu 87.7 FM","f":87.7,"city":"Lambe","state":"Ogun","links":["https://eu8.fastcast4u.com/proxy/greatlord365?mp=/1"]},
   {"name":"Zents 90.9 Fm","f":90.9,"city":"Abeokuta","state":"Ogun","links":["https://stream.zeno.fm/2itawnrjclivv"]},
   {"name":"LION 93.9FM","f":93.9,"city":"Ijebu","state":"Ogun","links":["https://stream.zeno.fm/9o3epvgwe9ouv"]},
+  {"name":"Paramount FM 94.5","f":94.5,"city":"Abeokuta","state":"Ogun","links":["https://stream.zeno.fm/jy3hko4fc9gtv"]},
   {"name":"Super 96.3 FM","f":96.3,"city":"Ijebu Ode","state":"Ogun","links":["https://radio.superfm963.com/proxy/superfmijebu/stream"]},
   {"name":"Roots FM 97.1","f":97.1,"city":"Abeokuta","state":"Ogun","links":["https://live.radioworld.fm/stream/rootsfmabeokuta"]},
   {"name":"Rockcity FM","f":101.9,"city":"Abeokuta","state":"Ogun","links":["https://stream.zeno.fm/qp8qhm5u9qzuv"]},
