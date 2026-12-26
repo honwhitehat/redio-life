@@ -173,6 +173,7 @@ function draw() {
     });
     box.appendChild(t);
   }
+  $('downCount').textContent = sr.checked ? `· ${fmt(sr.down.length)}` : '';
   $('downNote').textContent = `${fmt(sr.down.length)} not working out of ${fmt(sr.checked)} checked (${fmt(sr.total)} have a stream link). `
     + `Each station is checked about every 2 hours${sr.lastCheck ? `; last check ${lagosTime(sr.lastCheck)}` : ''}. `
     + (sr.notChecked ? `${fmt(sr.notChecked)} Lagos stations are found by a lookup on the phone, so they can’t be checked here.` : '');
