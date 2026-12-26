@@ -555,6 +555,18 @@ $('sheetForm').addEventListener('submit', e => {
 render();
 update();
 findStreams();
+// TV: the station box stays at the top, so keys and stations scroll into view below it, not under it
+if (TV && window.ResizeObserver) {
+  const frame = document.querySelector('.frame'), root = document.documentElement;
+  new ResizeObserver(() => {
+    const h = frame.offsetHeight;
+    if (!h) return;
+    root.style.setProperty('--frame-h', h + 'px');
+    // The page is zoomed on TVs; scroll padding is in screen pixels, so scale by the zoom
+    const zoom = frame.getBoundingClientRect().height / h;
+    root.style.scrollPaddingTop = Math.ceil((parseFloat(getComputedStyle(frame).top) + h + 28) * zoom) + 'px';
+  }).observe(frame);
+}
 if (TV) ((sel && document.querySelector(`#pageBox .play[data-id="${CSS.escape(sel.id)}"]`)) || powerBtn).focus();
 /* Full dashboard: opens on top of the radio instead of leaving the page, so the station keeps playing */
 {

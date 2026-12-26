@@ -277,7 +277,14 @@ details.more .grid{margin-top:8px}
    Used on TVs and on phones held sideways; everywhere else the stations sit under the radio as before. */
 .deck,.list{min-width:0}
 :root[data-tv] .radio{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:22px;align-items:start}
-:root[data-tv] .deck{position:sticky;top:8px}
+/* On a TV the station box stretches across the top and stays there; the keys stay put on the left
+   and the stations scroll under the box on the right. app.js measures the box into --frame-h. */
+:root[data-tv] .radio{grid-template-rows:auto 1fr}
+:root[data-tv] .deck{display:contents}
+:root[data-tv] .frame{grid-column:1/-1;position:sticky;top:2vh;z-index:5;margin-bottom:16px;
+  box-shadow:0 2px 4px rgba(0,0,0,.4),0 0 0 16px var(--walnut-light)}
+:root[data-tv] .deck-body{grid-column:1;grid-row:2;position:sticky;top:calc(2vh + var(--frame-h,0px) + 16px)}
+:root[data-tv] .list{grid-column:2;grid-row:2;padding-bottom:4vh}
 @media (orientation:landscape) and (max-height:520px){
   :root:not([data-tv]) .radio{width:100%;max-width:1100px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:16px;align-items:start}
   :root:not([data-tv]) .deck{position:sticky;top:8px}
@@ -292,7 +299,7 @@ details.more .grid{margin-top:8px}
 /* Televisions (theme.js sets data-tv): seen from the sofa, so everything is bigger, everything stays
    5% in from the screen edges (some TVs cut them off), and the highlighted item is easy to spot.
    zoom multiplies, so the full-screen dashboard undoes it to stay exactly screen-sized. */
-:root[data-tv]{padding:3vh 4vw}
+:root[data-tv]{padding:3vh 4vw;scroll-padding-bottom:6vh}
 :root[data-tv] body{zoom:1.1}
 :root[data-tv] .dash-sheet{zoom:.9091}
 :root[data-tv] .room{padding:12px 0}
@@ -305,7 +312,7 @@ details.more .grid{margin-top:8px}
 @media (min-width:1200px){ :root[data-tv] body{zoom:1.25} :root[data-tv] .dash-sheet{zoom:.8} }
 @media (min-width:1700px){ :root[data-tv] body{zoom:1.5} :root[data-tv] .dash-sheet{zoom:.6667} }
 </style>
-<script src="theme.js?v=202612242100"></script>
+<script src="theme.js?v=202612261200"></script>
 </head>
 <body>
 <main class="room">
@@ -326,6 +333,7 @@ details.more .grid{margin-top:8px}
         </div>
       </div>
     </div>
+    <div class="deck-body">
     <p class="counts" id="counts" hidden>
       <span><i class="live-dot" aria-hidden="true"></i><b id="liveCount">0</b> listening now</span>
       <span><b id="userCount">0</b> users all time</span>
@@ -353,6 +361,7 @@ details.more .grid{margin-top:8px}
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tabLagos" aria-selected="true">Lagos corner</button>
       <button class="tab" role="tab" id="tabNigeria" aria-selected="false">Across Nigeria</button>
+    </div>
     </div>
    </div>
    <div class="list">
@@ -401,7 +410,7 @@ details.more .grid{margin-top:8px}
   </section>
 </main>
 
-<script src="stations.js?v=202612242100"></script>
-<script src="app.js?v=202612242100"></script>
+<script src="stations.js?v=202612261200"></script>
+<script src="app.js?v=202612261200"></script>
 </body>
 </html>
