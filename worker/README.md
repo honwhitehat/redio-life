@@ -75,15 +75,20 @@ Someone with many IP addresses could still add some fake numbers. That takes rea
 address can only add a little. Treat the dashboard as an estimate: no counter without sign-ins can
 prove that a person listened.
 
-### Extra protection in Cloudflare (optional, no code)
+### Extra protection in Cloudflare (no code)
 
-In the Cloudflare dashboard for cybergistplanet.com:
+Both are set up in the Cloudflare dashboard for cybergistplanet.com (free plan):
 
-1. **Security > WAF > Rate limiting rules > Create rule.** Match: URI Path equals `/api/hit`.
-   Rate: 30 requests per 1 minute, per IP. Action: Block for 10 minutes. (One listener sends about
-   one request a minute, so this never touches real listeners, even on a shared mobile connection.)
-2. **Security > Bots > Bot Fight Mode: On.** It challenges known bots before they reach the counter.
-   If the radio or the Android app ever stops showing its numbers after turning it on, turn it off again.
+1. **Rate limiting rule "Redio Life counter limit"** (Security > Security rules > Rate limiting rules).
+   Match: `(http.host eq "radio.cybergistplanet.com" and http.request.uri.path eq "/api/hit")`.
+   10 requests per 10 seconds, per IP. Action: Block for 10 seconds. The free plan allows one rule and
+   only 10-second periods. One listener sends about one request a minute, so this never touches real
+   listeners, even on a shared mobile connection. It covers only `/api/hit`: that's the only address that
+   adds to the numbers, the other `/api` answers are cached, and a limit on the whole site could block
+   phones sharing one address while the page loads its files.
+2. **Bot Fight Mode: On** (Security > Settings). It challenges known bots before they reach the counter.
+   If the radio or the Android app ever stops showing its numbers, turn it off. On the free plan it can't
+   be skipped by a custom rule, so the scheduled ZAP scan may be challenged too (a 403 in its report).
 
 The radio reads its two numbers from `/api/public`, which anyone can see and which is cached for
 30 seconds. It's refreshed every 2 minutes while the radio is on screen.
