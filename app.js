@@ -22,6 +22,9 @@ const store = {
 const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const fm = s => s.f ? `${s.f.toFixed(1)} FM` : 'Online';
 const place = s => s.page === 'lagos' ? 'Lagos' : [s.city, s.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ') || 'Nigeria';
+// Each station's own page, /s/<link>/ (made when the site is published, by .github/scripts/station-pages.mjs,
+// which must name them the same way)
+const linkName = s => s.page === 'lagos' ? (s.online ? `${slug(s.name)}-online` : `${slug(s.name)}-${s.f.toFixed(1).replace('.', '-')}`) : `${slug(s.name)}-${slug(s.state || 'nigeria')}`;
 
 /* ---------- All stations, each with an id ---------- */
 const STATIONS = [];
@@ -38,6 +41,10 @@ function addStation(s) {
 LAGOS_FM.forEach(s => addStation({ ...s, page: 'lagos', id: 'lagos:' + s.f.toFixed(1) }));
 LAGOS_ONLINE.forEach(s => addStation({ ...s, page: 'lagos', online: true, id: 'lagos-online:' + slug(s.name) }));
 NIGERIA.forEach(s => addStation({ ...s, page: 'nigeria', id: (slug(s.state) || 'ng') + ':' + slug(s.name) }));
+{
+  const used = new Set();
+  STATIONS.forEach(s => { const b = linkName(s); let k = b, n = 2; while (used.has(k)) k = `${b}-${n++}`; used.add(k); s.link = k; });
+}
 const lagosFM = s => s.page === 'lagos' && !s.online;
 const byF = f => STATIONS.find(s => lagosFM(s) && Math.abs(s.f - f) < .05);
 const byId = id => STATIONS.find(s => s.id === id);
@@ -147,6 +154,14 @@ let page = store.get('starlite-page', 'lagos') === 'nigeria' ? 'nigeria' : 'lago
   }
 }
 function saveLive() { store.set('starlite-live', { id: sel ? sel.id : null, v: volume }); }
+// A station's own page (or ?s=<id>) opens with that station tuned in, ready to play with one tap:
+// browsers don't let a page start sound by itself
+const LINKED = (() => {
+  let id = document.documentElement.dataset.station;
+  if (!id) try { id = new URLSearchParams(location.search).get('s'); } catch (e) {}
+  return id ? byId(id) || null : null;
+})();
+if (LINKED) { sel = LINKED; page = LINKED.page; }
 const playable = s => s.urls.length > 0;
 
 /* A stream that never starts, or stalls and never comes back, fires no error, so a watchdog steps in:
@@ -472,6 +487,27 @@ volKnob.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { volume = clamp(volume - .05, 0, 1); update(); saveLive(); e.preventDefault(); }
 });
 
+/* ---------- Share ---------- */
+// The Android app has its own share sheet (StarliteApp.share, app 1.7 and later); browsers on phones
+// have navigator.share; anywhere else the link is copied.
+const SITE = 'https://radio.cybergistplanet.com/';
+function shareLink(s) { return s && !s.custom ? `${SITE}s/${s.link}/` : SITE; }
+async function share() {
+  const s = sel, url = shareLink(s);
+  const title = s ? `${s.name} on Redio Life` : 'Redio Life';
+  const text = s ? `Listen to ${s.name} (${s.f ? fm(s) + ', ' : ''}${place(s)}) live on Redio Life:` : 'Nigerian radio, live and free, on Redio Life:';
+  try {
+    if (window.StarliteApp && StarliteApp.share) { StarliteApp.share(title, text, url); return; }
+  } catch (e) {}
+  if (navigator.share) {
+    try { await navigator.share({ title, text, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied: paste it into WhatsApp or anywhere'); }
+  catch (e) { toast(url); }
+}
+$('shareKey').addEventListener('click', share);
+
 /* ---------- TV remote ---------- */
 const TV = 'tv' in document.documentElement.dataset;
 function nudgeVolume(d) {
@@ -602,6 +638,15 @@ $('sheetForm').addEventListener('submit', e => {
 });
 
 render();
+if (LINKED) {
+  update();
+  toast(`${LINKED.name}: tap On / off or the station to play`);
+  // The grid may be redrawn just after start-up, so the tile is looked up when it's time to scroll
+  if (!TV) setTimeout(() => {
+    const t = document.querySelector(`#pageBox .play[data-id="${CSS.escape(LINKED.id)}"]`);
+    if (t && scrollY < 50) t.scrollIntoView({ block: 'center' });
+  }, 600);
+}
 update();
 findStreams();
 // TV: the station box stays at the top, so keys and stations scroll into view below it, not under it
