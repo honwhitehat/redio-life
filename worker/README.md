@@ -93,6 +93,23 @@ Both are set up in the Cloudflare dashboard for cybergistplanet.com (free plan):
 The radio reads its two numbers from `/api/public`, which anyone can see and which is cached for
 30 seconds. It's refreshed every 2 minutes while the radio is on screen.
 
+## Now playing (`/api/now?id=<station>`)
+
+The line "Now: Artist – Song" under the station name. For the station asked about, the counter reads
+the current title from Zeno.fm's public live feed (most stations stream through Zeno), or else from the
+stream's own Icecast/Shoutcast metadata (`worker/src/now.js`). Titles are often messy, so:
+
+1. Rules remove download-site names, phone numbers, file names, "(Official Video)", bitrates and repeats,
+   and drop titles that say nothing (adverts, "Unknown", the station saying its own name).
+2. If what's left still looks messy (all capitals, "ft.", brackets, no artist–song split), a small Workers AI
+   model (`@cf/meta/llama-3.1-8b-instruct-fast`, the `AI` binding in `wrangler.toml`) tidies it. It may only
+   reuse words from the original title, or the rule-cleaned title is kept.
+3. Each cleaned title is remembered for 30 days, so the AI sees a title only once, and each station's answer
+   is cached for 30 seconds and shared by everyone listening.
+
+AI use stays well inside Workers AI's free 10,000 Neurons a day at Redio Life's size. Nothing about
+listeners is sent: only the station's title.
+
 ## Putting it live (one time)
 
 You need Node.js and a Cloudflare account that has `cybergistplanet.com` on it.

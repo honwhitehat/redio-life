@@ -9,6 +9,10 @@ routes = [{ pattern = "radio.cybergistplanet.com/api/*", zone_name = "cybergistp
 [vars]
 ORIGINS = "https://radio.cybergistplanet.com"
 
+# Workers AI: tidies messy now-playing titles (worker/src/now.js). Free up to 10,000 Neurons a day.
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "STATS"
 class_name = "Stats"
